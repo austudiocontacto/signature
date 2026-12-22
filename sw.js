@@ -1,12 +1,13 @@
 // Descifra en el momento lo que pide la página, solo si la persona ya entró con la contraseña
-const SAL = '00snbJNgh1vP3G6f0bXVMg==', RAIZ = new URL('./', self.location).pathname, T = new TextEncoder(), nombres = new Map(); let llave = null;
+const SAL = '00snbJNgh1vP3G6f0bXVMg==', VER = '8cbf054f060c', RAIZ = new URL('./', self.location).pathname, T = new TextEncoder(), nombres = new Map(); let llave = null;
 const TIPO = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', wasm: 'application/wasm', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4', woff2: 'font/woff2', woff: 'font/woff', glb: 'model/gltf-binary' };
 self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 const lee = () => new Promise((ok) => { const q = indexedDB.open('signature', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onerror = () => ok(null); q.onsuccess = () => { const d = q.result, g = d.transaction('k').objectStore('k').get('llave'); g.onsuccess = () => { d.close(); ok(g.result?.sal === SAL ? g.result : null); }; g.onerror = () => ok(null); }; });
-async function nombre(r) { if (!nombres.has(r)) nombres.set(r, [...new Uint8Array(await crypto.subtle.sign('HMAC', llave.mac, T.encode(r)))].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 40)); return nombres.get(r); }
+async function nombre(r) { if (!nombres.has(r)) nombres.set(r, [...new Uint8Array(await crypto.subtle.sign('HMAC', llave.mac, T.encode(`${VER}/${r}`)))].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 40)); return nombres.get(r); }
 async function sirve(q, r) {
-  llave ??= await lee(); if (!llave) return fetch(q);
-  const s = await fetch(`${RAIZ}d/${await nombre(r)}`, { cache: 'force-cache' }); if (!s.ok) return q.mode === 'navigate' ? fetch(q) : new Response('', { status: s.status });
+  const nav = q.mode === 'navigate', puerta = () => fetch(self.registration.scope, { cache: 'no-cache' });
+  if (nav || !llave) { llave = await lee(); nombres.clear(); } if (!llave) return nav ? puerta() : fetch(q);
+  const s = await fetch(`${RAIZ}d/${await nombre(r)}`, { cache: nav ? 'no-cache' : 'force-cache' }); if (!s.ok) return nav ? puerta() : new Response('', { status: s.status });
   const c = new Uint8Array(await s.arrayBuffer()); let d = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: c.subarray(0, 12), additionalData: T.encode(r) }, llave.aes, c.subarray(12));
   const x = r.split('.').pop(), h = { 'Content-Type': TIPO[x] || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
   if (/^(html|js|css|json|svg|wasm)$/.test(x)) return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip')), { headers: h });
@@ -16,6 +17,6 @@ async function sirve(q, r) {
 }
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== self.location.origin || !u.pathname.startsWith(RAIZ)) return;
-  const r = decodeURIComponent(u.pathname.slice(RAIZ.length)) || 'index.html'; if (/^(sw\.js|llave\.js|robots\.txt|d\/)/.test(r)) return;
+  const r = decodeURIComponent(u.pathname.slice(RAIZ.length)) || 'index.html'; if (/^(sw\.js|llave\.js|v\.txt|robots\.txt|d\/)/.test(r)) return;
   e.respondWith(sirve(e.request, r).catch((err) => { console.error(err); return e.request.mode === 'navigate' ? fetch(e.request) : new Response('', { status: 500 }); }));
 });
