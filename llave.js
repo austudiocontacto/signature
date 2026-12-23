@@ -3,7 +3,7 @@
   const db = () => new Promise((ok, no) => { const q = indexedDB.open('signature', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
   const guarda = async (v) => { const d = await db(); await new Promise((ok, no) => { const t = d.transaction('k', 'readwrite'); t.objectStore('k').put(v, 'llave'); t.oncomplete = ok; t.onerror = () => no(t.error); }); d.close(); };
   const lee = async () => { const d = await db(); return new Promise((ok) => { const q = d.transaction('k').objectStore('k').get('llave'); q.onsuccess = () => { d.close(); ok(q.result); }; q.onerror = () => ok(null); }); };
-  const SAL = 'SNBwBuToRt7yzKchqK0TAg==', PASE = 'm81G01pK9rvtX3fQNd3_uG2MXKs7nhyMxo9-6caZRSQ';
+  const SAL = 'M8skUC47WEL0azjQ/b4qiA==', PASE = 'OAv84uf5g4ix8AFG-Jz4GDJeezdKgF7GqDmZeBnX5-s';
   const version = async () => (await (await fetch('v.txt', { cache: 'no-store' })).text()).trim();
   async function abre() {
     const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); await reg.update().catch(() => {});
