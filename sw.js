@@ -1,5 +1,5 @@
 // Descifra en el momento lo que pide la página, solo si la persona ya entró con la contraseña
-const SAL = '00snbJNgh1vP3G6f0bXVMg==', VER = '8cbf054f060c', RAIZ = new URL('./', self.location).pathname, T = new TextEncoder(), nombres = new Map(); let llave = null;
+const SAL = '00snbJNgh1vP3G6f0bXVMg==', VER = 'c61c4eb78806', RAIZ = new URL('./', self.location).pathname, T = new TextEncoder(), nombres = new Map(); let llave = null;
 const TIPO = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', wasm: 'application/wasm', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4', woff2: 'font/woff2', woff: 'font/woff', glb: 'model/gltf-binary' };
 self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 const lee = () => new Promise((ok) => { const q = indexedDB.open('signature', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onerror = () => ok(null); q.onsuccess = () => { const d = q.result, g = d.transaction('k').objectStore('k').get('llave'); g.onsuccess = () => { d.close(); ok(g.result?.sal === SAL ? g.result : null); }; g.onerror = () => ok(null); }; });
