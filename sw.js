@@ -1,5 +1,5 @@
 // Descifra en el momento lo que pide la página, solo si la persona ya entró con la contraseña
-const SAL = 'GkSfVWck77nAyYpIOC92qA==', VER = '2d100c03ee4a', RAIZ = new URL('./', self.location).pathname, T = new TextEncoder(), PASE = 'xtpje2UzpvvO-BnvKsSC6MhbsfHmNNJNNXzEzDrOunE', nombres = new Map(); let llave = null, fallo = 'sin intentos';
+const SAL = 'REusiT2WwFuu7KlSthpozA==', VER = 'dc852845d552', RAIZ = new URL('./', self.location).pathname, T = new TextEncoder(), PASE = 'NPeKrSYEuc9GUMlmRjfkZ7ACLXIx4zfJmq-QMZ0PuoA', nombres = new Map(); let llave = null, fallo = 'sin intentos';
 const TIPO = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', wasm: 'application/wasm', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4', woff2: 'font/woff2', woff: 'font/woff', glb: 'model/gltf-binary' };
 self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 const lee = () => new Promise((ok) => { const q = indexedDB.open('signature', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onerror = () => ok(null); q.onsuccess = () => { const d = q.result, g = d.transaction('k').objectStore('k').get('llave'); g.onsuccess = () => { d.close(); ok(g.result?.sal === SAL && g.result.bits ? g.result.bits : null); }; g.onerror = () => ok(null); }; });
@@ -11,9 +11,23 @@ async function arma() {
   return { aes: await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['decrypt']), mac: await crypto.subtle.importKey('raw', bits.slice(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']) };
 }
 async function nombre(r) { if (!nombres.has(r)) nombres.set(r, [...new Uint8Array(await crypto.subtle.sign('HMAC', llave.mac, T.encode(`${VER}/${r}`)))].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 40)); return nombres.get(r); }
+// Videos en partes: cada respuesta lleva hasta una parte y el navegador pide la que sigue. La siguiente se adelanta
+const PARTES = JSON.parse('{"intro/h.mp4":39995804,"intro/v.mp4":23253396}'), PARTE = 1 << 20, listas = new Map();
+function parte(r, i) {
+  const k = `${r}#${i}`; if (listas.has(k)) return listas.get(k);
+  const p = (async () => { const s = await fetch(`${RAIZ}d/${await nombre(k)}`, { cache: 'force-cache' }); if (!s.ok) throw new Error(`parte ${s.status}`); const c = new Uint8Array(await s.arrayBuffer()); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: c.subarray(0, 12), additionalData: T.encode(k) }, llave.aes, c.subarray(12)); })();
+  listas.set(k, p); p.catch(() => listas.delete(k)); if (listas.size > 5) listas.delete(listas.keys().next().value); return p;
+}
+async function video(q, r) {
+  const n = PARTES[r], fin = Math.ceil(n / PARTE), h = { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' }, g = /bytes=(\d+)-(\d*)/.exec(q.headers.get('range') || '');
+  if (!g) { const L = []; for (let i = 0; i < fin; i++) L.push(await parte(r, i)); return new Response(new Blob(L), { headers: h }); }
+  const a = +g[1]; if (a >= n) return new Response('', { status: 416, headers: { 'Content-Range': `bytes */${n}` } });
+  const i = Math.floor(a / PARTE), z = Math.min(g[2] ? +g[2] : n - 1, n - 1, (i + 1) * PARTE - 1), d = await parte(r, i); if (i + 1 < fin) parte(r, i + 1).catch(() => {});
+  h['Content-Range'] = `bytes ${a}-${z}/${n}`; h['Content-Length'] = String(z - a + 1); return new Response(d.slice(a - i * PARTE, z - i * PARTE + 1), { status: 206, headers: h });
+}
 async function sirve(q, r) {
   const nav = q.mode === 'navigate', puerta = () => fetch(self.registration.scope, { cache: 'no-cache' });
-  if (!llave || (nav && !PASE)) { llave = await arma(); nombres.clear(); } if (!llave) fallo = 'llave'; if (!llave) return nav ? puerta() : fetch(q);
+  if (!llave || (nav && !PASE)) { llave = await arma(); nombres.clear(); } if (!llave) fallo = 'llave'; if (!llave) return nav ? puerta() : fetch(q); if (PARTES[r]) return video(q, r);
   const s = await fetch(`${RAIZ}d/${await nombre(r)}`, { cache: nav ? 'no-cache' : 'force-cache' }); if (!s.ok && nav) fallo = `archivo ${s.status}`; if (!s.ok) return nav ? puerta() : new Response('', { status: s.status });
   const c = new Uint8Array(await s.arrayBuffer()); let d = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: c.subarray(0, 12), additionalData: T.encode(r) }, llave.aes, c.subarray(12));
   const x = r.split('.').pop(), h = { 'Content-Type': TIPO[x] || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
